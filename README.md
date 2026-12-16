@@ -11,7 +11,7 @@ reads the location service gains, with no KUKSA code of its own.
 | Signal | Default VSS path | |
 |---|---|---|
 | Yaw rate | `Vehicle.AngularVelocity.Yaw` | Optional. Helps the most. |
-| Speed | `Vehicle.Speed` | Optional. Adds little without a yaw rate, but the yaw sensor's bias is learned with it. |
+| Speed | `Vehicle.Speed` | Optional. No help without a yaw rate; the yaw sensor's bias is learned with it. |
 | Gear | `Vehicle.Powertrain.Transmission.CurrentGear` | Optional. Tells reverse. |
 
 Each signal is subscribed to on its own. One the vehicle does not publish is
@@ -31,8 +31,8 @@ truth, one run each:
 | with speed | 3.7 m | 45.4 m |
 | with speed and yaw rate | 1.2 m | 1.8 m |
 
-The yaw rate is what helps. GNSS receivers report a speed already, so the
-vehicle's adds little: the first two rows differ by no more than runs do.
+The yaw rate is what helps. Speed alone does not: in this drive it makes the
+outage worse.
 
 Not measured in a vehicle yet.
 
