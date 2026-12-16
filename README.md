@@ -37,7 +37,14 @@ On arm64 hardware the results agree with these. The whole test, with the filter
 and publishing 40 values a second, takes 3% of one core there, or 4.5% with TLS
 and a token, and at most 11 MB.
 
-Not run in a vehicle yet, nor in a running shell with an app on screen.
+It also ran in ivi-homescreen on arm64 hardware, with an app drawing the position
+on a map full screen, on the `drm-kms-egl` and `drm-kms-vulkan` backends, plain
+and with TLS and a token. The error of the drawn position in the gap was 63 m
+with GNSS as received, 30 m with the filter alone, and 2.4 m with speed and yaw
+rate, at 60 frames a second. That is one drive per setting, so compare these with
+each other and not with the table.
+
+Not run in a vehicle yet.
 
 ## Run it with ivi-homescreen
 
