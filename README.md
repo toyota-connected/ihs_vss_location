@@ -26,9 +26,9 @@ distance from the truth, mean of eight noise seeds:
 
 | | Turning at 6 deg/s | 10 s without GNSS in that turn |
 |---|---|---|
-| GNSS alone | 1.9 m | 34 m |
+| GNSS alone | 2.6 m | 34 m |
 | with speed | 3.1 m | 35 m |
-| with speed and yaw rate | 1.3 m | 2.6 m |
+| with speed and yaw rate | 1.1 m | 1.3 m |
 
 The yaw rate is what helps. Speed alone does not: GNSS reports one already, and
 in this drive the turn gets worse with a second.
@@ -38,8 +38,8 @@ Not measured in a vehicle yet.
 ## Use
 
 Needs ivi-homescreen's `libihs_shared` with `ihs_location_start_options`
-(ABI 1.7) and the `kalman.ctrv` of v3.0 at c6b9ea4c or later, which the results
-are from. From 5ca7fb69 on it works, but does not use the course GNSS reports.
+(ABI 1.7) and the `kalman.ctrv` of v3.0 at 79127ec7 or later, which the results
+are from. From 5ca7fb69 on it works, with larger errors through a GNSS gap.
 Earlier ones lose the course on many drives when they are given a speed.
 
 Register the source, then start the location service with its key.
