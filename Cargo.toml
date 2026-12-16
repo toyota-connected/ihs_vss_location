@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Toyota Connected North America
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "ihs_vss_location"
+version = "0.1.0"
+edition = "2021"
+# Keep in sync with rust-toolchain.toml.
+rust-version = "1.94.1"
+license = "Apache-2.0"
+description = "Vehicle speed and yaw rate from a KUKSA databroker, as a source for ivi-homescreen's location service"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+libc = "0.2"
+prost = "0.14"
+tokio = { version = "1", default-features = false, features = ["rt", "time", "sync", "macros", "net"] }
+# TLS with ring: no system TLS library to match on the target.
+tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "tls-ring"] }
+tonic-prost = "0.14"
+
+[dev-dependencies]
+protox = "0.9"
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+tempfile = "3"
+tokio-stream = { version = "0.1", features = ["net", "sync"] }
+tonic = { version = "0.14", default-features = false, features = ["server", "router", "tls-ring"] }
+tonic-prost-build = { version = "0.14", default-features = false, features = ["transport"] }
+
+[profile.release]
+debug = "line-tables-only"
+lto = "thin"

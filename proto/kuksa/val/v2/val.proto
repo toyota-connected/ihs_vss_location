@@ -1,0 +1,42 @@
+// Copyright (c) 2024 Contributors to the Eclipse Foundation
+// SPDX-License-Identifier: Apache-2.0
+//
+// The part of eclipse-kuksa's kuksa.val.v2 API this library uses, cut from
+// kuksa-databroker's val.proto and types.proto. Field numbers are upstream's.
+
+syntax = "proto3";
+
+package kuksa.val.v2;
+
+service VAL {
+  rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse);
+}
+
+message SubscribeRequest {
+  repeated string signal_paths = 1;
+  // 0: only the latest message is kept for a slow subscriber.
+  uint32 buffer_size = 2;
+}
+
+message SubscribeResponse {
+  map<string, Datapoint> entries = 1;
+}
+
+message Datapoint {
+  // Upstream's timestamp (1) is left out: arrival on our clock counts here.
+  // Absent: the signal has no value.
+  Value value = 2;
+}
+
+message Value {
+  // Upstream's string, bool and array members are left out: a value of one of
+  // those decodes as no value.
+  oneof typed_value {
+    sint32 int32 = 13;
+    sint64 int64 = 14;
+    uint32 uint32 = 15;
+    uint64 uint64 = 16;
+    float float = 17;
+    double double = 18;
+  }
+}

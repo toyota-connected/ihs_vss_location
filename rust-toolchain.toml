@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Toyota Connected North America
+# SPDX-License-Identifier: Apache-2.0
+
+# Pinned to the oldest rustc a supported Yocto release builds with, so nothing
+# newer creeps in. Keep Cargo.toml's rust-version in step.
+[toolchain]
+channel = "1.94.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

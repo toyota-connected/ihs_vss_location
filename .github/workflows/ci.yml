@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: 2026 Toyota Connected North America
+# SPDX-License-Identifier: Apache-2.0
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # The shell's shared library for the drive; kalman.ctrv needs 5ca7fb69.
+  IHS_REF: v3.0
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: fmt
+        run: cargo fmt --check
+
+      - name: clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: test
+        run: cargo test --locked
+
+      - name: C header in sync
+        run: |
+          cargo +stable install --locked cbindgen
+          cbindgen --config cbindgen.toml --output include/ihs_vss_location.h
+          git diff --exit-code include/
+
+      - name: cargo deny
+        run: |
+          cargo +stable install --locked cargo-deny
+          cargo deny check
+
+      - name: Build libihs_shared
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config
+          git clone --depth 1 -b "$IHS_REF" \
+            https://github.com/toyota-connected/ivi-homescreen.git "$RUNNER_TEMP/ihs"
+          cmake -S "$RUNNER_TEMP/ihs/shared" -B "$RUNNER_TEMP/ihs-build" -G Ninja -DENABLE_DLT=OFF
+          cmake --build "$RUNNER_TEMP/ihs-build"
+
+      - name: A drive through a real databroker and location service
+        run: |
+          docker run -d -p 127.0.0.1:55555:55555 \
+            ghcr.io/eclipse-kuksa/kuksa-databroker:0.7.2 --insecure
+          cargo build --locked --release --example drive
+          for mode in none speed both; do
+            target/release/examples/drive "$RUNNER_TEMP/ihs-build/libihs_shared.so.1" "$mode"
+          done
+
+  dart:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: dart/ihs_vss_location
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dart-lang/setup-dart@v1
+
+      - name: Toolchain (rust-toolchain.toml)
+        working-directory: .
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      # Builds the library through the package's build hook.
+      - run: dart test
