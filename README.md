@@ -33,16 +33,48 @@ distance from the truth, mean of eight noise seeds:
 The yaw rate is what helps. Speed alone does not: GNSS reports one already, and
 in this drive the turn gets worse with a second.
 
-Not measured in a vehicle yet.
+On arm64 hardware the results agree with these. The whole test, with the filter
+and publishing 40 values a second, takes 3% of one core there, or 4.5% with TLS
+and a token, and at most 11 MB.
 
-## Use
+Not run in a vehicle yet, nor in a running shell with an app on screen.
 
-Needs ivi-homescreen's `libihs_shared` with `ihs_location_start_options`
-(ABI 1.7) and the `kalman.ctrv` of v3.0 at 79127ec7 or later, which the results
-are from. From 5ca7fb69 on it works, with larger errors through a GNSS gap.
-Earlier ones lose the course on many drives when they are given a speed.
+## Run it with ivi-homescreen
 
-Register the source, then start the location service with its key.
+**What you need**
+
+- ivi-homescreen v3.0 at 79127ec7 or later, which the results are from. Its
+  location service and `kalman.ctrv` filter are always built in and need no
+  build option or setting. v3.0 from 5ca7fb69 on works too, with larger errors
+  through a GNSS gap. Earlier ones lose the course on many drives when they are
+  given a speed.
+- A KUKSA databroker, 0.7.1 or 0.7.2, and something that publishes the
+  vehicle's signals to it, such as
+  [kuksa-can-provider](https://github.com/eclipse-kuksa/kuksa-can-provider).
+- A position, from gpsd or geoclue. This library has none.
+- An app or plugin that registers this source and starts the location service.
+  The shell does not start the service by itself.
+
+**1. Start a databroker.** To try it on one machine, without security:
+
+```sh
+podman run --rm -p 127.0.0.1:55555:55555 \
+  ghcr.io/eclipse-kuksa/kuksa-databroker:0.7.2 --insecure
+```
+
+**2. Register the source** before the location service starts. The service
+leaves out a source it does not know, without an error.
+
+From a Flutter app, add the package. It builds the library and puts it in the
+app's bundle, for which it needs [Rust and a C compiler](DEVELOPMENT.md):
+
+```yaml
+dependencies:
+  ihs_vss_location:
+    git:
+      url: https://github.com/toyota-connected/ihs_vss_location
+      path: dart/ihs_vss_location
+```
 
 ```dart
 import 'package:ihs_vss_location/ihs_vss_location.dart';
@@ -50,12 +82,21 @@ import 'package:ihs_vss_location/ihs_vss_location.dart';
 VssLocation.register(); // http://127.0.0.1:55555, key "vss.kuksa"
 ```
 
+From C, link `libihs_vss_location` and see the next step.
+
+**3. Start the location service** with the source's key and the filter. What
+shows the position does this, with `ihs_location_start_options` (ABI 1.7) from
+C or through `dart:ffi`:
+
 ```c
+#include <ihs/location.h>
 #include "ihs_vss_location.h"
 
 IhsVssLocationOptions o = {0};
 o.struct_size = sizeof(o);
-ihs_vss_location_register(&o);
+if (ihs_vss_location_register(&o) != IHS_VSS_OK) {
+  fprintf(stderr, "%s\n", ihs_vss_location_last_error());
+}
 
 const char* keys[] = {"vss.kuksa"};
 IhsLocationStartOptions s = {0};
@@ -68,7 +109,51 @@ IhsLocationService* service = ihs_location_start_options(&s);
 ```
 
 [`include/ihs_vss_location.h`](include/ihs_vss_location.h) documents every
-option. `ihs_vss_location_status()` tells what each signal is doing.
+option.
+
+**4. Check the signals** with `VssLocation.status()` or
+`ihs_vss_location_status()`:
+
+| State | Meaning | What to do |
+|---|---|---|
+| live | Values are arriving. | |
+| waiting | Subscribed, nothing new yet. | See that something publishes the signal, and that the token covers it. |
+| connecting | No databroker yet, or lost. | Check the address, and for `https` the CA file. |
+| missing | The databroker does not know the signal. | Check the path. It is tried again once a minute. |
+| denied | No token, or one the databroker refuses. | Check the token file, and that the token has not expired. |
+| off | Not subscribed to. | The path is empty, or no service runs the source: was it registered before the service started? |
+
+### With TLS and tokens, as on AGL
+
+AGL master has databroker 0.7.1 with both turned on. Its demo maps CAN signals
+to the default speed and yaw rate paths.
+
+```dart
+VssLocation.register(
+  address: 'https://localhost:55555',
+  caFile: '/etc/kuksa-val/CA.pem',
+  tokenFile: '/path/to/location.token',
+);
+```
+
+The token has to be signed with the key the databroker checks against, and
+needs the scope `read:Vehicle.Speed read:Vehicle.AngularVelocity.Yaw
+read:Vehicle.Powertrain.Transmission.CurrentGear`. Only the user the shell runs
+as may read the file (mode 0600).
+
+Tested with that databroker version and AGL's demo certificates, not on an AGL
+image.
+
+### A yaw sensor that counts right turns positive
+
+```dart
+import 'dart:math' as math;
+
+VssLocation.register(yawRateScale: -math.pi / 180); // from degrees/s
+```
+
+In C, `yaw_rate_scale`. To check the direction, turn left: the yaw rate in the
+databroker must be above 0.
 
 ## Behavior
 
@@ -96,31 +181,14 @@ option. `ihs_vss_location_status()` tells what each signal is doing.
   databroker's certificate is checked against it.
 - The token is read from a file that its group and others cannot open, read
   again for each subscription, and never logged. Reading the signals above is
-  all it has to allow. A token that does not cover a signal: databroker 0.7.2
-  gives no error and no values, so the signal's state stays "waiting".
+  all it has to allow. A token that does not cover a signal: databrokers 0.7.1
+  and 0.7.2 give no error and no values, so the signal's state stays "waiting".
 - Logs hold signal paths and states, never values or text from the databroker.
 
-## Build
+## Development
 
-```sh
-cargo build --release   # target/release/libihs_vss_location.so
-cargo test
-```
-
-Nothing of ivi-homescreen or KUKSA is needed to build, only Rust and a C
-compiler for the target. The TLS and gRPC code is
-linked in; the library needs only libc and libgcc. The Dart package in
-[`dart/ihs_vss_location`](dart/ihs_vss_location) builds it through its hook.
-
-To run the drive, with a databroker started by
-`podman run --rm -p 127.0.0.1:55555:55555 ghcr.io/eclipse-kuksa/kuksa-databroker:0.7.2 --insecure`:
-
-```sh
-cargo run --release --example drive -- /path/to/libihs_shared.so.1 both
-```
-
-`src/kuksa.val.v2.rs` is generated from `proto/` by
-`UPDATE_BINDINGS=1 cargo test bindings_match_the_proto`.
+[`DEVELOPMENT.md`](DEVELOPMENT.md): building, cross-building, tests and the
+simulated drive.
 
 ## License
 
