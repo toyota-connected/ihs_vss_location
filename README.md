@@ -5,8 +5,7 @@ databroker, as a source for the location service of
 [ivi-homescreen](https://github.com/toyota-connected/ivi-homescreen). The
 service's `kalman.ctrv` filter fuses them with GNSS, so the position follows
 turns more closely and carries on through short GNSS gaps, given a yaw rate.
-Everything that
-reads the location service gains, with no KUKSA code of its own.
+Everything that reads the location service gains, with no KUKSA code of its own.
 
 | Signal | Default VSS path | |
 |---|---|---|
@@ -21,26 +20,27 @@ without this source.
 ## Results
 
 `examples/drive.rs`: a simulated drive in real time through KUKSA databroker
-0.7.2 and the location service, with GNSS position (3 m 1-sigma) and speed once
-a second, and a yaw sensor that reads 0.5 deg/s too much. RMS distance from the
-truth, one run each:
+0.7.2 and the location service, with GNSS position (3 m 1-sigma), speed and
+course once a second, and a yaw sensor that reads 0.5 deg/s too much. RMS
+distance from the truth, mean of eight noise seeds:
 
 | | Turning at 6 deg/s | 10 s without GNSS in that turn |
 |---|---|---|
-| GNSS alone | 4.2 m | 33.1 m |
-| with speed | 3.7 m | 45.4 m |
-| with speed and yaw rate | 1.2 m | 1.8 m |
+| GNSS alone | 1.9 m | 34 m |
+| with speed | 3.1 m | 35 m |
+| with speed and yaw rate | 1.3 m | 2.6 m |
 
-The yaw rate is what helps. Speed alone does not: in this drive it makes the
-outage worse.
+The yaw rate is what helps. Speed alone does not: GNSS reports one already, and
+in this drive the turn gets worse with a second.
 
 Not measured in a vehicle yet.
 
 ## Use
 
 Needs ivi-homescreen's `libihs_shared` with `ihs_location_start_options`
-(ABI 1.7) and the `kalman.ctrv` of v3.0 at 5ca7fb69 or later. Earlier ones lose
-the course on many drives when they are given a speed.
+(ABI 1.7) and the `kalman.ctrv` of v3.0 at c6b9ea4c or later, which the results
+are from. From 5ca7fb69 on it works, but does not use the course GNSS reports.
+Earlier ones lose the course on many drives when they are given a speed.
 
 Register the source, then start the location service with its key.
 

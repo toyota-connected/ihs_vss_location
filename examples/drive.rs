@@ -4,7 +4,7 @@
 //! A simulated drive through a real databroker and a real libihs_shared: how
 //! far is the fused position from the truth, with and without this source?
 //!
-//!   drive <libihs_shared.so> <none|speed|both> [http://127.0.0.1:55555]
+//!   drive <libihs_shared.so> <none|speed|both> [http://127.0.0.1:55555 [noise seed]]
 //!
 //! Stands 4 s, drives off, turns left at 6 deg/s from 20 s on, and has no GNSS
 //! from 30 s to 40 s. Runs in real time, 50 s. The yaw sensor reads 0.5 deg/s
@@ -140,7 +140,9 @@ fn yaw_at(t: f64) -> f64 {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
     let [_, lib, mode, rest @ ..] = args.as_slice() else {
-        return Err("usage: drive <libihs_shared.so> <none|speed|both> [address]".into());
+        return Err(
+            "usage: drive <libihs_shared.so> <none|speed|both> [address [noise seed]]".into(),
+        );
     };
     let address = rest
         .first()
@@ -225,7 +227,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
     };
 
-    let mut noise = Noise(7);
+    let mut noise = Noise(rest.get(1).map_or(Ok(7), |s| s.parse())?);
     let (mut e, mut n, mut psi) = (0.0, 0.0, 135f64.to_radians());
     let (mut sum, mut count) = ([0.0; 2], [0u32; 2]);
     let (mut worst, mut sigma) = (0.0f64, 0.0);
@@ -252,7 +254,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 variance: [9.0, 9.0, -1.0, -1.0, -1.0, -1.0],
                 flags: 0,
             };
-            // Then the ground speed, as the service does for gpsd.
+            // Then the speed and the course, as the service does for gpsd.
             let speed = Measurement {
                 struct_size: size_of::<Measurement>(),
                 kind: 2,
@@ -269,11 +271,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 variance: [0.04, -1.0, -1.0, -1.0, -1.0, -1.0],
                 flags: 0,
             };
+            let track = 90.0 - psi.to_degrees() + noise.gaussian();
+            let course = Measurement {
+                struct_size: size_of::<Measurement>(),
+                kind: 3,
+                t: m.t,
+                count: 1,
+                value: [track.rem_euclid(360.0), 0.0, 0.0, 0.0, 0.0, 0.0],
+                variance: [-1.0; 6],
+                flags: 0,
+            };
             if let Some((sink, ud)) = *GNSS.lock().unwrap() {
                 // SAFETY: the service runs until after this loop.
                 unsafe {
                     sink(ud as *mut c_void, &m);
                     sink(ud as *mut c_void, &speed);
+                    sink(ud as *mut c_void, &course);
                 }
             }
         }

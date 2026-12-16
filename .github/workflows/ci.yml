@@ -18,7 +18,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # The shell's shared library for the drive; kalman.ctrv needs 5ca7fb69.
+  # The shell's shared library for the drive; kalman.ctrv needs c6b9ea4c.
   IHS_REF: v3.0
 
 jobs:
