@@ -89,8 +89,24 @@ jobs:
         working-directory: .
         run: rustup show active-toolchain || rustup toolchain install
 
-      - run: dart pub get
+      - run: dart pub get --no-example
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
       # Builds the library through the package's build hook.
       - run: dart test
+
+  example:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: dart/ihs_vss_location/example
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos

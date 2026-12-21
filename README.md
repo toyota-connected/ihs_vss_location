@@ -46,6 +46,34 @@ each other and not with the table.
 
 Not run in a vehicle yet.
 
+## See it
+
+[`dart/ihs_vss_location/example`](dart/ihs_vss_location/example) is a Flutter
+app that runs three location services side by side on one drive: GNSS fixes as
+received, the `kalman.ctrv` filter on GNSS alone, and the filter with this
+source. It draws them on the road with how far each is from the car's lane.
+[`examples/sim.rs`](examples/sim.rs) is the car: it drives the example's track
+in a loop, as gpsd for the position and into the databroker for speed and yaw
+rate, from one clock. Fixes are 1.5 m 1-sigma, as from an automotive receiver;
+`--gnss-sigma` changes that. Each lap it stops, where the yaw sensor's bias is
+learned, and loses GNSS for 10 s in a turn.
+
+![The example through a GNSS outage](docs/example.png)
+
+In that outage GNSS alone ran 58 m off its lane; with speed and yaw rate the
+worst was 1.6 m.
+
+```sh
+podman run --rm -p 127.0.0.1:55555:55555 \
+  ghcr.io/eclipse-kuksa/kuksa-databroker:0.7.2 --insecure
+cargo run --release --example sim     # gpsd on 127.0.0.1:2947
+```
+
+Then run the example in ivi-homescreen v3.0. With gpsd already on port 2947,
+give the sim `--gpsd 127.0.0.1:12947` and the app `IHS_GPSD=127.0.0.1:12947`.
+The track, `example/assets/track.json`, is plain data: points, road width,
+speed, the outage and the stop.
+
 ## Run it with ivi-homescreen
 
 **What you need**

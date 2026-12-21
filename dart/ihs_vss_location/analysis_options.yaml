@@ -2,3 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 include: package:lints/recommended.yaml
+
+analyzer:
+  # A Flutter app, analyzed on its own with flutter analyze.
+  exclude:
+    - example/**
