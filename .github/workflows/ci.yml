@@ -89,7 +89,7 @@ jobs:
         working-directory: .
         run: rustup show active-toolchain || rustup toolchain install
 
-      - run: dart pub get
+      - run: dart pub get --no-example
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
       # Builds the library through the package's build hook.
