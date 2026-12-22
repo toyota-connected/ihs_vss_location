@@ -14,7 +14,8 @@
 //!   a second.  The yaw sensor reads 0.5 deg/s too much, as in drive.rs; the
 //!   source learns that at the track's stop, where the car stands each lap.
 //!
-//! The track is the example app's assets/track.json: points in meters east and
+//! The track is the example app's assets/track.json under cargo run, and
+//! --track otherwise: points in meters east and
 //! north of an origin, joined by a closed Catmull-Rom spline, the road's
 //! width, a speed, where
 //! the outage starts and how long it lasts, and where the car stops and for
@@ -331,11 +332,11 @@ impl Broker {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut track_path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/dart/ihs_vss_location/example/assets/track.json"
-    )
-    .to_owned();
+    // cargo run sets CARGO_MANIFEST_DIR; read it now, not at build time, so
+    // the binary carries no build path.  Elsewhere --track is needed.
+    let mut track_path = std::env::var("CARGO_MANIFEST_DIR")
+        .map(|dir| format!("{dir}/dart/ihs_vss_location/example/assets/track.json"))
+        .ok();
     let mut gpsd = "127.0.0.1:2947".to_owned();
     let mut address = "http://127.0.0.1:55555".to_owned();
     let mut seed = 7u64;
@@ -344,7 +345,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = args.next() {
         let mut value = || args.next().ok_or(format!("{a} needs a value"));
         match a.as_str() {
-            "--track" => track_path = value()?,
+            "--track" => track_path = Some(value()?),
             "--gpsd" => gpsd = value()?,
             "--broker" => address = value()?,
             "--seed" => seed = value()?.parse()?,
@@ -357,6 +358,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    let track_path = track_path.ok_or("--track FILE is needed outside cargo run")?;
     let track = Track::load(&track_path)?;
     let (lat0, lon0) = track.origin;
     let m_lon = M_LAT * lat0.to_radians().cos();
